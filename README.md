@@ -68,9 +68,8 @@ gh-workflow-stats myorg/myapp --no-color | grep "success"
 
 ## Features
 
-- 📊 Success rate and run counts
-- ⏱️ Average, min, max durations
-- 🎨 Colored terminal output
+- Success rate and run counts
+- Average, min, max durations
 - 🔍 Filter by workflow name
 - 📅 Configurable time range
 - 🚀 Zero dependencies (stdlib only)
