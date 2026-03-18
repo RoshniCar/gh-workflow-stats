@@ -1,0 +1,79 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "optparse"
+require_relative "../lib/gh_workflow_stats"
+
+options = { days: 7, color: true }
+
+parser = OptionParser.new do |opts|
+  opts.banner = "Usage: gh-workflow-stats OWNER/REPO [options]"
+  opts.separator ""
+  opts.separator "Show GitHub Actions workflow run times and success rates"
+  opts.separator ""
+  opts.separator "Options:"
+
+  opts.on("-d", "--days DAYS", Integer, "Number of days to analyze (default: 7)") do |d|
+    options[:days] = d
+  end
+
+  opts.on("-w", "--workflow NAME", "Filter to specific workflow") do |w|
+    options[:workflow] = w
+  end
+
+  opts.on("--no-color", "Disable colored output") do
+    options[:color] = false
+  end
+
+  opts.on("-v", "--version", "Show version") do
+    puts "gh-workflow-stats #{GhWorkflowStats::VERSION}"
+    exit
+  end
+
+  opts.on("-h", "--help", "Show this help") do
+    puts opts
+    exit
+  end
+end
+
+parser.parse!
+
+if ARGV.empty?
+  puts parser
+  exit 1
+end
+
+repo = ARGV[0]
+
+unless repo.match?(%r{^[\w.-]+/[\w.-]+$})
+  warn "Error: Invalid repo format. Use OWNER/REPO (e.g., rails/rails)"
+  exit 1
+end
+
+begin
+  client = GhWorkflowStats::Client.new
+  runs = client.all_runs(repo, days: options[:days])
+
+  if options[:workflow]
+    runs = runs.select { |r| r["name"].downcase.include?(options[:workflow].downcase) }
+  end
+
+  stats = GhWorkflowStats::Stats.new(runs)
+  formatter = GhWorkflowStats::Formatter.new(color: options[:color])
+
+  puts formatter.format_summary(stats.overall, days: options[:days])
+  puts formatter.format_breakdown(stats.by_workflow)
+
+rescue GhWorkflowStats::AuthError => e
+  warn "Auth error: #{e.message}"
+  warn ""
+  warn "Set your token:"
+  warn "  export GITHUB_TOKEN=ghp_xxxx"
+  exit 1
+rescue GhWorkflowStats::NotFoundError => e
+  warn "Error: #{e.message}"
+  exit 1
+rescue GhWorkflowStats::Error => e
+  warn "Error: #{e.message}"
+  exit 1
+end
